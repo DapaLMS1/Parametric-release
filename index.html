@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parametric Release: The Sterilisation Cycle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --brand-dark: #532A8C;
+            --brand-muted: #9D8ABB;
+            --brand-green: #7ABF49;
+            --brand-lightgreen: #96BF78;
+            --brand-bg: #F2F2F2;
+            --brand-light: #C3ACE8;
+        }
+
+        body {
+            background-color: var(--brand-bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+        }
+
+        .brand-purple-text { color: var(--brand-dark); }
+        .brand-bg-purple { background-color: var(--brand-dark); }
+        .brand-bg-green { background-color: var(--brand-green); }
+        
+        .chart-container {
+            position: relative;
+            height: 380px;
+            width: calc(100% - 3rem);
+            margin-left: 3rem;
+            margin-top: 1rem;
+            border-bottom: 2px solid #532A8C;
+            border-left: 2px solid #532A8C;
+        }
+
+        .phase-tabs-container {
+            display: flex;
+            width: 100%;
+            gap: 4px;
+            margin-bottom: 1.5rem;
+        }
+
+        .phase-box {
+            transition: all 0.3s ease;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-weight: bold;
+            color: white;
+            border-radius: 0.5rem 0.5rem 0 0;
+            flex: 1;
+            opacity: 0.8;
+        }
+
+        .phase-box:hover {
+            opacity: 1;
+            transform: translateY(-2px);
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.05);
+        }
+
+        .phase-box.active {
+            opacity: 1;
+            outline: 3px solid var(--brand-dark);
+            outline-offset: -2px;
+            z-index: 10;
+        }
+
+        /* Graph Lines Mapping */
+        .line-segment {
+            position: absolute;
+            background-color: var(--brand-dark);
+            height: 4px;
+            border-radius: 2px;
+        }
+
+        /* SVG Graph Styling */
+        .graph-svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .path-line {
+            fill: none;
+            stroke: var(--brand-dark);
+            stroke-width: 4;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: stroke 0.3s ease;
+        }
+
+        .point-marker {
+            fill: var(--brand-green);
+            stroke: white;
+            stroke-width: 2;
+        }
+
+        .tooltip-area {
+            min-height: 180px;
+        }
+
+        /* Custom Hover Region for Graph */
+        .hover-region {
+            fill: transparent;
+            cursor: pointer;
+        }
+        
+        /* When hovering a region, change the corresponding line segment's colour */
+        .region-0:hover ~ .phase-line-0,
+        .region-1:hover ~ .phase-line-1,
+        .region-2:hover ~ .phase-line-2 {
+            stroke: var(--brand-muted); /* #9D8ABB */
+        }
+
+        /* Mobile Typography Adjustments for Phase Buttons */
+        .phase-box {
+            font-size: 0.65rem;
+            line-height: 1.1;
+            padding: 0.5rem 4px;
+        }
+        @media (min-width: 768px) {
+            .phase-box {
+                font-size: 0.875rem;
+                padding: 0.75rem 4px;
+            }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
+        <!-- Header -->
+        <div class="brand-bg-purple p-3 px-6 text-white flex flex-col md:flex-row md:justify-between md:items-center">
+            <h1 class="text-lg font-bold">Parametric Release: Proof of Process</h1>
+            <p class="text-xs opacity-90 mt-1 md:mt-0">Visualising the Autoclave Cycle</p>
+        </div>
+
+        <!-- Interactive Chart Area -->
+        <div class="p-4 md:p-6">
+            
+            <!-- Instructions Text -->
+            <p class="text-sm text-gray-700 mb-5 px-2 md:px-0">
+                <strong>How to use:</strong> Tap or click the tabs below, or the sections on the graph, to view Proof of Process details.
+            </p>
+
+            <!-- Phase Tabs (Moved to Top) -->
+            <div class="phase-tabs-container">
+                <div id="btn-0" onclick="showPhase(0)" class="phase-box active bg-[#9D8ABB]">PENETRATION</div>
+                <div id="btn-1" onclick="showPhase(1)" class="phase-box bg-[#7ABF49]">HOLDING (PLATEAU)</div>
+                <div id="btn-2" onclick="showPhase(2)" class="phase-box bg-[#C3ACE8]">DRYING</div>
+            </div>
+
+            <div class="flex justify-between items-end mb-2 text-xs font-bold brand-purple-text" style="margin-left: 3rem;">
+                <span>Temperature (°C)</span>
+                <span>Time (Minutes)</span>
+            </div>
+            
+            <div class="chart-container bg-slate-50">
+                <!-- Y-Axis Labels -->
+                <div class="absolute -left-12 top-0 text-xs h-full flex flex-col justify-between py-2 text-gray-600 font-semibold pr-2 text-right w-12">
+                    <span>134°</span>
+                    <span>121°</span>
+                    <span>100°</span>
+                    <span>20°</span>
+                </div>
+
+                <svg class="graph-svg" viewBox="0 0 800 300" preserveAspectRatio="none">
+                    <!-- Phase Overlay Regions (Catch mouse events) -->
+                    <!-- Heat Up / Penetration -->
+                    <rect x="0" y="0" width="250" height="300" class="hover-region region-0" onclick="showPhase(0)" />
+                    <!-- Holding -->
+                    <rect x="250" y="0" width="250" height="300" class="hover-region region-1" onclick="showPhase(1)" />
+                    <!-- Drying -->
+                    <rect x="500" y="0" width="250" height="300" class="hover-region region-2" onclick="showPhase(2)" />
+
+                    <!-- Grid Lines (pointer-events: none ensures they don't block hovers) -->
+                    <line x1="0" y1="20" x2="800" y2="20" stroke="#E2E8F0" stroke-dasharray="4" style="pointer-events: none;" />
+                    
+                    <!-- Phase Divider Lines -->
+                    <line x1="250" y1="0" x2="250" y2="300" stroke="#94a3b8" stroke-dasharray="6" stroke-width="2" style="pointer-events: none;" />
+                    <line x1="500" y1="0" x2="500" y2="300" stroke="#94a3b8" stroke-dasharray="6" stroke-width="2" style="pointer-events: none;" />
+
+                    <!-- The Temperature Curve (Split into 3 segments for individual hover colours) -->
+                    <path d="M 0 280 L 100 240 L 250 20" class="path-line phase-line-0" style="pointer-events: none;" />
+                    <path d="M 250 20 L 500 20" class="path-line phase-line-1" style="pointer-events: none;" />
+                    <path d="M 500 20 L 600 150 L 750 150 L 800 260" class="path-line phase-line-2" style="pointer-events: none;" />
+                    
+                    <!-- Key Points -->
+                    <circle cx="250" cy="20" r="6" class="point-marker" style="pointer-events: none;" />
+                    <circle cx="500" cy="20" r="6" class="point-marker" style="pointer-events: none;" />
+                    <circle cx="800" cy="260" r="6" class="point-marker" style="pointer-events: none;" />
+                </svg>
+
+                <!-- Pop-up Overlay (Hidden by default, closes on click) -->
+                <div id="popup-overlay" onclick="closePopup(event)" class="cursor-pointer absolute inset-4 md:inset-x-12 md:inset-y-6 bg-white/95 backdrop-blur-sm shadow-2xl rounded-xl p-5 md:p-6 z-20 border-l-8 hidden flex-col justify-center items-start transition-opacity duration-300">
+                    <button onclick="closePopup(event)" class="absolute top-3 right-3 md:top-4 md:right-4 bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs md:text-sm font-bold py-1.5 px-4 rounded shadow-sm transition-colors z-30">
+                        Close
+                    </button>
+                    
+                    <div id="phase-content" class="w-full overflow-y-auto mt-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Checklist -->
+        <div class="bg-gray-50 p-6 border-t">
+            <h3 class="font-bold brand-purple-text mb-3 uppercase text-xs tracking-wider">Compliance Checklist</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="flex items-start space-x-2">
+                    <div class="mt-1 text-green-600">✔</div>
+                    <p class="text-sm">Check printout for 134°C for 3.5–4 mins (min).</p>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <div class="mt-1 text-green-600">✔</div>
+                    <p class="text-sm">Verify pressure correlates with temperature (Saturated Steam).</p>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <div class="mt-1 text-green-600">✔</div>
+                    <p class="text-sm">Inspect Class 1 indicators for uniform colour change.</p>
+                </div>
+                <div class="flex items-start space-x-2">
+                    <div class="mt-1 text-green-600">✔</div>
+                    <p class="text-sm">Initial the logbook/printout to authorise release.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const phases = [
+            {
+                title: "1. Penetration Time (Heat Up)",
+                color: "#532A8C",
+                text: "During this phase, air is removed (usually via vacuum pulses) and steam enters the chamber. For a Dental Assistant, the 'Proof of Process' involves checking that the autoclave reached the required sterilisation temperature without any 'Air Pocket' faults.",
+                requirements: [
+                    "Effective air removal",
+                    "Steam penetration to the centre of every pack",
+                    "Rising temperature and pressure"
+                ]
+            },
+            {
+                title: "2. Holding Time (The Plateau)",
+                color: "#7ABF49",
+                text: "This is the most critical part of Parametric Release. The temperature must remain at or above the set point (e.g., 134°C) for the entire duration. If the temperature drops even 1 degree below the required level, the 'Holding Time' is void and the cycle fails.",
+                requirements: [
+                    "Standard: 134°C for 3.5 to 4 minutes",
+                    "Continuous saturated steam",
+                    "Zero fluctuations on the printout"
+                ]
+            },
+            {
+                title: "3. Drying Time",
+                color: "#9D8ABB",
+                text: "The final phase where moisture is removed. A wet pack allows 'wicking' (bacteria travelling through moisture), which contaminates the contents. You must physically inspect every package to ensure they are bone-dry before clinical distribution.",
+                requirements: [
+                    "Vapour exhaustion",
+                    "No 'Wet Loads' or visible moisture",
+                    "Integrity of seals confirmed"
+                ]
+            }
+        ];
+
+        function closePopup(e) {
+            if(e) e.stopPropagation();
+            const popup = document.getElementById('popup-overlay');
+            popup.classList.add('hidden');
+            popup.classList.remove('flex');
+            document.querySelectorAll('.phase-box').forEach(btn => btn.classList.remove('active'));
+        }
+
+        function showPhase(index) {
+            const popup = document.getElementById('popup-overlay');
+            const content = document.getElementById('phase-content');
+            const data = phases[index];
+            
+            // Update active button state
+            document.querySelectorAll('.phase-box').forEach((btn, i) => {
+                if(i === index) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+
+            let html = `
+                <h2 class="text-lg md:text-xl font-bold mb-2" style="color: ${data.color}">${data.title}</h2>
+                <p class="text-gray-700 text-sm md:text-base mb-4 leading-snug">${data.text}</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 w-full">
+                    ${data.requirements.map(req => `
+                        <div class="bg-gray-100 p-2 rounded text-xs font-semibold border-l-4" style="border-color: ${data.color}">
+                            ${req}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            content.innerHTML = html;
+            
+            // Show Popup
+            popup.style.borderColor = data.color;
+            popup.classList.remove('hidden');
+            popup.classList.add('flex');
+        }
+
+        // Initialize without popping up, just setup
+        window.onload = () => {
+            document.querySelectorAll('.phase-box').forEach(btn => btn.classList.remove('active'));
+        };
+    </script>
+</body>
+</html>
